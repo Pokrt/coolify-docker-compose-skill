@@ -1,5 +1,7 @@
 # coolify-docker-compose
 
+[![skills.sh](https://skills.sh/b/Pokrt/coolify-docker-compose-skill)](https://skills.sh/Pokrt/coolify-docker-compose-skill)
+
 An agent skill for writing `docker-compose.yml` files that deploy cleanly on [Coolify](https://coolify.io).
 
 Twelve rules, a template, a pre-push checklist and a symptom-to-fix table. Distilled from a year of deploying real applications to Coolify and from the outages that followed: the intermittent 504 caused by a custom network, ports that were already allocated, frontends that called `localhost`, healthchecks that Traefik refused to route to.
@@ -11,6 +13,12 @@ Every rule is tagged `[source]` (backed by Coolify's code or docs, with the file
 ## Install
 
 Claude Code:
+
+```sh
+npx skills add Pokrt/coolify-docker-compose-skill
+```
+
+or clone it straight into your skills directory:
 
 ```sh
 git clone https://github.com/Pokrt/coolify-docker-compose-skill ~/.claude/skills/coolify-docker-compose
