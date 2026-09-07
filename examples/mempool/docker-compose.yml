@@ -1,0 +1,111 @@
+# mempool.space self-hosted on Coolify. Paste into a "Docker Compose Empty" resource
+# or point Coolify at this repo. Only `web` gets a domain; its nginx proxies /api to
+# the backend on the internal network, so one domain covers everything.
+#
+# Already have a synced Bitcoin Core (txindex=1) somewhere? Delete the `bitcoind`
+# service and set CORE_RPC_HOST / CORE_RPC_USERNAME / CORE_RPC_PASSWORD in Coolify.
+services:
+  bitcoind:
+    image: bitcoin/bitcoin:29
+    command:
+      - bitcoind
+      - -server=1
+      - -txindex=1
+      - -rpcbind=0.0.0.0
+      - -rpcallowip=0.0.0.0/0
+      - -rpcuser=${CORE_RPC_USERNAME:-mempool}
+      - -rpcpassword=${SERVICE_PASSWORD_RPC}
+      - -dbcache=${BITCOIND_DBCACHE_MB:-2000}
+    expose:
+      - "8332"
+    volumes:
+      - bitcoin-data:/home/bitcoin/.bitcoin
+    healthcheck:
+      test: ["CMD-SHELL", "bitcoin-cli -rpcuser=${CORE_RPC_USERNAME:-mempool} -rpcpassword=${SERVICE_PASSWORD_RPC} getblockchaininfo >/dev/null"]
+      interval: 30s
+      timeout: 15s
+      retries: 10
+      start_period: 600s
+    stop_grace_period: 5m
+    restart: unless-stopped
+
+  db:
+    image: mariadb:10.5.21
+    environment:
+      - MYSQL_DATABASE=mempool
+      - MYSQL_USER=mempool
+      - MYSQL_PASSWORD=${SERVICE_PASSWORD_DB}
+      - MYSQL_ROOT_PASSWORD=${SERVICE_PASSWORD_DBROOT}
+      - MARIADB_AUTO_UPGRADE=1
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u mempool -p${SERVICE_PASSWORD_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    stop_grace_period: 1m
+    restart: unless-stopped
+
+  api:
+    image: mempool/backend:latest
+    command: "./wait-for-it.sh db:3306 --timeout=720 --strict -- ./start.sh"
+    expose:
+      - "8999"
+    environment:
+      - MEMPOOL_NETWORK=${MEMPOOL_NETWORK:-mainnet}
+      - MEMPOOL_BACKEND=${MEMPOOL_BACKEND:-none}      # "electrum" once you add electrs/Fulcrum, enables address lookups
+      - CORE_RPC_HOST=${CORE_RPC_HOST:-bitcoind}
+      - CORE_RPC_PORT=${CORE_RPC_PORT:-8332}
+      - CORE_RPC_USERNAME=${CORE_RPC_USERNAME:-mempool}
+      - CORE_RPC_PASSWORD=${SERVICE_PASSWORD_RPC}
+      - CORE_RPC_TIMEOUT=60000
+      - ELECTRUM_HOST=${ELECTRUM_HOST:-}
+      - ELECTRUM_PORT=${ELECTRUM_PORT:-50001}
+      - ELECTRUM_TLS_ENABLED=${ELECTRUM_TLS_ENABLED:-false}
+      - DATABASE_ENABLED=true
+      - DATABASE_HOST=db
+      - DATABASE_DATABASE=mempool
+      - DATABASE_USERNAME=mempool
+      - DATABASE_PASSWORD=${SERVICE_PASSWORD_DB}
+      - STATISTICS_ENABLED=true
+      - MEMPOOL_INDEXING_BLOCKS_AMOUNT=${MEMPOOL_INDEXING_BLOCKS_AMOUNT:-false}
+      - MEMPOOL_STDOUT_LOG_MIN_PRIORITY=${MEMPOOL_STDOUT_LOG_MIN_PRIORITY:-info}
+    # ponytail: no cache volume. /backend/cache doesn't exist in the image, so a named
+    # volume there is root-owned and uid 1000 can't write. Cache rebuilds from the node.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8999/api/v1/backend-info | grep -q . || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    depends_on:
+      db:
+        condition: service_healthy
+    stop_grace_period: 1m
+    restart: unless-stopped
+
+  web:
+    image: mempool/frontend:latest
+    command: "./wait-for db:3306 --timeout=720 -- nginx -g 'daemon off;'"
+    expose:
+      - "8080"
+    environment:
+      - SERVICE_FQDN_WEB_8080
+      - FRONTEND_HTTP_PORT=8080
+      - BACKEND_MAINNET_HTTP_HOST=api
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/ | grep -q '<html' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      api:
+        condition: service_started
+    stop_grace_period: 1m
+    restart: unless-stopped
+
+volumes:
+  bitcoin-data:
+  mysql-data:
