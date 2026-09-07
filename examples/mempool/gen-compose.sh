@@ -8,7 +8,6 @@ sed -e "s/\${SERVICE_PASSWORD_RPC}/$RPC/g" \
     -e "s/\${SERVICE_PASSWORD_DB}/$DB/g" \
     -e "s/\${SERVICE_PASSWORD_DBROOT}/$ROOT/g" docker-compose.yml > docker-compose.ready.yml
 chmod 600 docker-compose.ready.yml
-echo "wrote docker-compose.ready.yml"
-echo "CORE_RPC_PASSWORD=$RPC   (needed if you ever point bitcoin-cli or electrs at this node)"
-echo "MYSQL_PASSWORD=$DB"
-echo "MYSQL_ROOT_PASSWORD=$ROOT"
+printf 'CORE_RPC_PASSWORD=%s\nMYSQL_PASSWORD=%s\nMYSQL_ROOT_PASSWORD=%s\n' "$RPC" "$DB" "$ROOT" > secrets.env
+chmod 600 secrets.env
+echo "wrote docker-compose.ready.yml and secrets.env (both gitignored, mode 600)"

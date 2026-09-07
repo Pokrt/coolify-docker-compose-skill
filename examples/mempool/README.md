@@ -11,7 +11,7 @@ Self-hosted [mempool.space](https://github.com/mempool/mempool) explorer, one Co
 ## Deploy
 
 1. Coolify → New Resource → **Docker Compose Empty**, paste `docker-compose.yml`. Or push this folder to a repo and use the Docker Compose build pack.
-2. Coolify fills `SERVICE_PASSWORD_RPC`, `SERVICE_PASSWORD_DB`, `SERVICE_PASSWORD_DBROOT` and assigns the domain from `SERVICE_FQDN_WEB_8080`. Set the domain to what you want, port suffix `:8080` stays.
+2. Coolify fills `SERVICE_PASSWORD_RPC`, `SERVICE_PASSWORD_DB`, `SERVICE_PASSWORD_DBROOT` and assigns the domain from `SERVICE_FQDN_WEB_8080`. If you would rather hold the passwords yourself, run `./gen-compose.sh`: it writes `docker-compose.ready.yml` with the placeholders filled and the values to `secrets.env`, both gitignored and mode 600. Set the domain to what you want, port suffix `:8080` stays.
 3. Deploy. `bitcoind` starts unhealthy for up to 10 minutes on first boot; the stack stays green after that.
 
 ## Already have a node
